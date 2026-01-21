@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>漢字タイピング・アドベンチャー</title>
+    <style>
+        :root {
+            --bg-color: #f0fff0;
+            --main-color: #268bd2;
+            --key-default: #ffffff;
+            --key-target: #feca57;
+            --text-color: #2d3436; 
+            --accent-color: #859900;
+        }
+
+        body {
+            font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #game-container {
+            text-align: center;
+            background: white;
+            padding: 2rem;
+            border-radius: 30px;
+            box-shadow: 0 10px 0 #d0e0d0;
+            max-width: 800px;
+            width: 95%;
+            position: relative;
+        }
+
+        h1 { color: var(--accent-color); margin-bottom: 0.5rem; font-size: 1.5rem; }
+
+        #kanji-display {
+            font-size: 6rem;
+            font-weight: bold;
+            color: var(--text-color);
+            margin: 20px 0 10px 0;
+            height: 9rem;
+        }
+
+        ruby rt {
+            font-size: 2rem;
+            color: var(--text-color);
+            letter-spacing: 0.1rem;
+            font-weight: bold;
+        }
+
+        #roma-display {
+            font-size: 3.5rem;
+            letter-spacing: 0.5rem;
+            height: 4rem;
+            margin-bottom: 20px;
+            font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .start-message {
+            font-size: 1.75rem;
+            letter-spacing: 0.1rem;
+        }
+
+        .start-message ruby rt {
+            font-size: 0.9rem;
+        }
+
+        .typed { color: #ccc; }
+        .current { color: var(--main-color); text-decoration: underline; font-weight: bold; }
+
+        .keyboard {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            background: #eee;
+            padding: 15px;
+            border-radius: 15px;
+        }
+
+        .kb-row { display: flex; gap: 5px; }
+
+        .key {
+            background: var(--key-default);
+            width: 45px; height: 45px;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 5px; font-weight: bold;
+            border-bottom: 4px solid #ccc; font-size: 1.3rem;
+            font-family: inherit;
+        }
+
+        .key.active {
+            background: var(--key-target);
+            color: #fff; transform: translateY(4px); border-bottom: 0;
+        }
+
+        #result-screen {
+            display: none;
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 30px;
+            flex-direction: column; align-items: center; justify-content: center;
+            z-index: 10;
+        }
+
+        button {
+            background: var(--accent-color); color: white; border: none;
+            padding: 15px 40px; font-size: 1.5rem; border-radius: 50px;
+            cursor: pointer; box-shadow: 0 5px 0 #4d5d00; font-weight: bold;
+        }
+
+        .score-panel { font-size: 1.2rem; margin-bottom: 1rem; display: flex; justify-content: space-around; width: 100%; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="result-screen">
+            <h2 id="result-status" style="font-size: 3rem; margin-bottom: 10px;"></h2>
+            <p id="result-score" style="font-size: 1.5rem; margin-bottom: 20px;"></p>
+            <button onclick="startNewSet()">つぎのセットへ！</button>
+        </div>
+
+        <h1>✍️ かんじタイピング・アドベンチャー</h1>
+        <div class="score-panel">
+            <div>レベル: <span id="level">1</span></div>
+            <div>のこり: <span id="questions-left">10</span></div>
+        </div>
+        
+        <div id="kanji-display">スタート</div>
+        <div id="roma-display" class="start-message"><ruby>何<rt>なに</rt></ruby>かキーをおしてね</div>
+
+        <div class="keyboard">
+            <div class="kb-row" id="row-1"></div>
+            <div class="kb-row" id="row-2"></div>
+            <div class="kb-row" id="row-3"></div>
+        </div>
+    </div>
+
+    <script>
+        // 問題セットの更新
+        const wordList = [
+            {kanjiPart: "黄", hira: "き", okuri: "", roma: "KI"},
+            {kanjiPart: "色", hira: "いろ", okuri: "", roma: "IRO"},
+            {kanjiPart: "黒", hira: "くろ", okuri: "", roma: "KURO"},
+            {kanjiPart: "太", hira: "ふと", okuri: "る", roma: "HUTORU"},
+            {kanjiPart: "毛", hira: "け", okuri: "", roma: "KE"},
+            {kanjiPart: "高", hira: "たか", okuri: "い", roma: "TAKAI"},
+            {kanjiPart: "風", hira: "かぜ", okuri: "", roma: "KAZE"},
+            {kanjiPart: "晴", hira: "は", okuri: "れる", roma: "HARERU"},
+            {kanjiPart: "新", hira: "あたら", okuri: "しい", roma: "ATARASHII"},
+            {kanjiPart: "考", hira: "かんが", okuri: "える", roma: "KANNGAERU"}
+        ];
+
+        const kbLayout = [
+            ["Q","W","E","R","T","Y","U","I","O","P"],
+            ["A","S","D","F","G","H","J","K","L"],
+            ["Z","X","C","V","B","N","M"]
+        ];
+
+        let currentWordIndex = 0;
+        let currentCharIndex = 0;
+        let currentSetWords = [];
+        let totalMistakes = 0;
+        let level = 1;
+        let isStarted = false;
+
+        const kanjiDiv = document.getElementById('kanji-display');
+        const romaDiv = document.getElementById('roma-display');
+        const qLeftSpan = document.getElementById('questions-left');
+        const levelSpan = document.getElementById('level');
+        const resultScreen = document.getElementById('result-screen');
+
+        kbLayout.forEach((row, i) => {
+            const rowDiv = document.getElementById('row-' + (i + 1));
+            row.forEach(key => {
+                const keyDiv = document.createElement('div');
+                keyDiv.className = 'key';
+                keyDiv.id = 'key-' + key;
+                keyDiv.textContent = key;
+                rowDiv.appendChild(keyDiv);
+            });
+        });
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(f, t, d, v = 0.1) {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = t; o.frequency.value = f;
+            o.connect(g); g.connect(audioCtx.destination);
+            g.gain.setValueAtTime(v, audioCtx.currentTime);
+            o.start(); g.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + d);
+            o.stop(audioCtx.currentTime + d);
+        }
+
+        function playFanfare() {
+            const notes = [523.25, 659.25, 783.99, 1046.50]; 
+            notes.forEach((f, i) => {
+                setTimeout(() => playSound(f, 'triangle', 0.6, 0.2), i * 150);
+            });
+            setTimeout(() => {
+                [523.25, 659.25, 783.99, 1046.50].forEach(f => playSound(f, 'triangle', 1.0, 0.1));
+            }, 600);
+        }
+
+        function startNewSet() {
+            levelSpan.textContent = level;
+            // 全問解けるようにランダムに並び替える
+            currentSetWords = [...wordList].sort(() => Math.random() - 0.5);
+            currentWordIndex = 0;
+            totalMistakes = 0;
+            resultScreen.style.display = 'none';
+            romaDiv.classList.remove('start-message');
+            showWord();
+        }
+
+        function showWord() {
+            currentCharIndex = 0;
+            qLeftSpan.textContent = 10 - currentWordIndex;
+            updateDisplay();
+        }
+
+        function updateDisplay() {
+            const word = currentSetWords[currentWordIndex];
+            // 漢字の部分にだけルビを振り、送り仮名を後ろに繋げる
+            kanjiDiv.innerHTML = `<ruby>${word.kanjiPart}<rt>${word.hira}</rt></ruby>${word.okuri}`;
+            
+            let html = "";
+            for(let i=0; i<word.roma.length; i++) {
+                if(i < currentCharIndex) html += `<span class="typed">${word.roma[i]}</span>`;
+                else if(i === currentCharIndex) html += `<span class="current">${word.roma[i]}</span>`;
+                else html += `<span>${word.roma[i]}</span>`;
+            }
+            romaDiv.innerHTML = html;
+
+            document.querySelectorAll('.key').forEach(k => k.classList.remove('active'));
+            const targetChar = word.roma[currentCharIndex];
+            const keyEl = document.getElementById('key-' + targetChar);
+            if(keyEl) keyEl.classList.add('active');
+        }
+
+        function showResult() {
+            let status = "";
+            if (totalMistakes === 0) {
+                status = "すばらしい！！";
+                playFanfare();
+            } else {
+                if (totalMistakes <= 2) status = "すごい！";
+                else if (totalMistakes <= 5) status = "あとすこし！";
+                else if (totalMistakes <= 10) status = "もっとやってみよう！";
+                else status = "がんばろう！";
+                
+                [523, 659, 783].forEach((f, i) => {
+                    setTimeout(() => playSound(f, 'sine', 0.4), i * 100);
+                });
+            }
+
+            document.getElementById('result-status').textContent = status;
+            document.getElementById('result-score').textContent = `10もん クリア！ (ミス: ${totalMistakes})`;
+            resultScreen.style.display = 'flex';
+            level++;
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if(resultScreen.style.display === 'flex') return;
+            const key = e.key.toUpperCase();
+
+            if(!isStarted) {
+                isStarted = true;
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                startNewSet();
+                return;
+            }
+
+            const word = currentSetWords[currentWordIndex];
+            if(key === word.roma[currentCharIndex]) {
+                playSound(523, 'sine', 0.1);
+                currentCharIndex++;
+                if(currentCharIndex >= word.roma.length) {
+                    playSound(880, 'sine', 0.2);
+                    currentWordIndex++;
+                    if(currentWordIndex >= 10) setTimeout(showResult, 300);
+                    else showWord();
+                } else {
+                    updateDisplay();
+                }
+            } else if(key.length === 1 && key !== "SHIFT") {
+                playSound(150, 'sawtooth', 0.1);
+                totalMistakes++;
+            }
+        });
+    </script>
+</body>
+</html>
